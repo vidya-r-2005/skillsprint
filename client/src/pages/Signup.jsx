@@ -27,12 +27,15 @@ function Signup() {
         formData
       );
 
+      console.log("Registration success");
       alert("Registration Successful");
+
       navigate("/login");
 
-    } catch (error) {
-      console.log(error);
-    }
+      } catch (error) {
+        console.log(error);
+        alert("Registration failed");
+      }
   };
 
   return (
