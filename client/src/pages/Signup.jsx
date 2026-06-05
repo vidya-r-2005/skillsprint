@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import API from "../services/api";
 
@@ -8,7 +9,7 @@ function Signup() {
     email: "",
     password: "",
   });
-
+  const navigate = useNavigate();
   const handleChange = (e) => {
     setFormData({
       ...formData,
@@ -26,7 +27,8 @@ function Signup() {
         formData
       );
 
-      alert(res.data.message);
+      alert("Registration Successful");
+      navigate("/login");
 
     } catch (error) {
       console.log(error);
@@ -65,6 +67,10 @@ function Signup() {
         </button>
 
       </form>
+      <p>
+        Already have an account?{" "}
+        <a href="/login">Login</a>
+      </p>
     </div>
   );
 }
