@@ -1,73 +1,51 @@
 const levels = [
   {
-    id: "Beginner",
     title: "Beginner",
     description: "I'm new to this topic",
   },
   {
-    id: "Intermediate",
     title: "Intermediate",
     description: "I know the basics and want to go deeper",
   },
   {
-    id: "Advanced",
     title: "Advanced",
     description: "I'm experienced and chasing mastery",
   },
 ];
 
-function CurrentLevelStep() {
+function CurrentLevelStep({ goalData, setGoalData }) {
   return (
     <div className="space-y-5">
+      {levels.map((level) => {
+        const selected =
+          goalData.currentLevel === level.title;
 
-      {levels.map((level, index) => (
+        return (
+          <button
+            key={level.title}
+            onClick={() =>
+              setGoalData({
+                ...goalData,
+                currentLevel: level.title,
+              })
+            }
+            className={`w-full rounded-2xl border-2 p-6 text-left transition
+            ${
+              selected
+                ? "border-[#243B6B] bg-blue-50"
+                : "border-gray-200 hover:border-[#243B6B]"
+            }`}
+          >
+            <h2 className="text-xl font-semibold">
+              {level.title}
+            </h2>
 
-        <button
-          key={level.id}
-          className="
-            w-full
-            border
-            border-gray-200
-            rounded-2xl
-            px-7
-            py-6
-            flex
-            items-center
-            justify-between
-            transition
-            hover:border-[#243B6B]
-            hover:shadow-md
-          "
-        >
-
-          <div className="flex items-center gap-6">
-
-            <div className="w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center font-bold text-slate-500">
-              {String(index + 1).padStart(2, "0")}
-            </div>
-
-            <div className="text-left">
-
-              <h3 className="font-semibold text-xl">
-                {level.title}
-              </h3>
-
-              <p className="text-gray-500 mt-1">
-                {level.description}
-              </p>
-
-            </div>
-
-          </div>
-
-          <div className="text-2xl">
-            →
-          </div>
-
-        </button>
-
-      ))}
-
+            <p className="mt-2 text-gray-500">
+              {level.description}
+            </p>
+          </button>
+        );
+      })}
     </div>
   );
 }

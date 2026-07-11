@@ -31,48 +31,40 @@ const goalTypes = [
   },
 ];
 
-function GoalTypeStep() {
+function GoalTypeStep({ goalData, setGoalData }) {
   return (
     <div className="grid grid-cols-3 gap-5">
+      {goalTypes.map((type) => {
+        const selected = goalData.goalType === type.title;
 
-      {goalTypes.map((type) => (
+        return (
+          <button
+            key={type.title}
+            onClick={() =>
+              setGoalData({
+                ...goalData,
+                goalType: type.title,
+              })
+            }
+            className={`rounded-2xl p-6 text-left transition border-2
+            ${
+              selected
+                ? "border-[#243B6B] bg-blue-50"
+                : "border-gray-200 hover:border-[#243B6B]"
+            }`}
+          >
+            <div className="text-3xl">{type.icon}</div>
 
-        <button
-          key={type.title}
-          className="
-          border
-          border-gray-200
-          rounded-2xl
-          p-6
-          text-left
-          transition
-          hover:border-[#243B6B]
-          hover:shadow-lg
-          hover:-translate-y-1
-          "
+            <h3 className="mt-6 text-lg font-semibold">
+              {type.title}
+            </h3>
 
-        >
-
-          <div className="text-2xl">
-            {type.icon}
-          </div>
-
-          <h3 className="mt-8 text-xl font-semibold">
-
-            {type.title}
-
-          </h3>
-
-          <p className="text-gray-500 mt-2">
-
-            {type.subtitle}
-
-          </p>
-
-        </button>
-
-      ))}
-
+            <p className="mt-2 text-gray-500">
+              {type.subtitle}
+            </p>
+          </button>
+        );
+      })}
     </div>
   );
 }

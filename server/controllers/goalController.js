@@ -1,11 +1,12 @@
 const Goal = require("../models/Goal");
+
+// Create Goal
 const createGoal = async (req, res) => {
   try {
     const {
       title,
       description,
       goalType,
-      category,
       targetDate,
       dailyStudyHours,
       currentLevel,
@@ -18,7 +19,7 @@ const createGoal = async (req, res) => {
       title,
       description,
       goalType,
-      category,
+      category: goalType,
       targetDate,
       dailyStudyHours,
       currentLevel,
@@ -26,15 +27,23 @@ const createGoal = async (req, res) => {
       priority,
     });
 
-    res.status(201).json(goal);
+    res.status(201).json({
+      success: true,
+      goal,
+    });
 
   } catch (error) {
     console.error(error);
+
     res.status(500).json({
+      success: false,
       message: "Failed to create goal",
+      error: error.message,
     });
   }
 };
+
+// Get All Goals
 const getGoals = async (req, res) => {
   try {
     const goals = await Goal.find({
@@ -49,12 +58,15 @@ const getGoals = async (req, res) => {
 
   } catch (error) {
     console.error(error);
+
     res.status(500).json({
       success: false,
       message: "Failed to fetch goals",
     });
   }
 };
+
+// Get Goal By ID
 const getGoalById = async (req, res) => {
   try {
     const goal = await Goal.findOne({
@@ -76,12 +88,16 @@ const getGoalById = async (req, res) => {
 
   } catch (error) {
     console.error(error);
+
     res.status(500).json({
       success: false,
       message: "Failed to fetch goal",
     });
   }
 };
+
 module.exports = {
-  createGoal,getGoals, getGoalById,
+  createGoal,
+  getGoals,
+  getGoalById,
 };

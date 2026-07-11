@@ -1,37 +1,46 @@
 const styles = [
-  ["Videos", "Watch & absorb", "▶️"],
-  ["Reading", "Learn through text", "📄"],
-  ["Projects", "Build real things", "🧩"],
-  ["Practice", "Repeat & improve", "🏷️"],
-  ["Mixed approach", "A balanced blend of everything", "⚙️"],
+  "Videos",
+  "Reading",
+  "Projects",
+  "Practice",
+  "Mixed",
 ];
 
-function LearningStyleStep() {
+function LearningStyleStep({
+  goalData,
+  setGoalData,
+}) {
   return (
     <div className="grid grid-cols-2 gap-5">
 
-      {styles.map(([title, subtitle, icon]) => (
+      {styles.map((style) => {
 
-        <button
-          key={title}
-          className="border rounded-2xl p-6 text-left hover:border-[#243B6B]"
-        >
+        const selected =
+          goalData.learningStyle === style;
 
-          <div className="text-2xl">
-            {icon}
-          </div>
+        return (
+          <button
+            key={style}
+            onClick={() =>
+              setGoalData({
+                ...goalData,
+                learningStyle: style,
+              })
+            }
+            className={`rounded-2xl border-2 p-6 text-left transition
+            ${
+              selected
+                ? "border-[#243B6B] bg-blue-50"
+                : "border-gray-200 hover:border-[#243B6B]"
+            }`}
+          >
+            <h3 className="text-xl font-semibold">
+              {style}
+            </h3>
+          </button>
+        );
 
-          <h3 className="font-semibold mt-5">
-            {title}
-          </h3>
-
-          <p className="text-gray-500 mt-2">
-            {subtitle}
-          </p>
-
-        </button>
-
-      ))}
+      })}
 
     </div>
   );

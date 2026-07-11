@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import API from "../services/api";
 
 import GoalWizardLayout from "../components/goalWizard/GoalWizardLayout";
 
@@ -12,47 +14,145 @@ import ReviewStep from "../components/goalWizard/ReviewStep";
 import { wizardSteps } from "../data/wizardConfig";
 
 function GoalWizard() {
+  const navigate = useNavigate();
 
+  const token = localStorage.getItem("token");
+
+  // Current Step
   const [step, setStep] = useState(1);
 
-  const nextStep = () => {
-    if (step < 6) {
-      setStep(step + 1);
+  // Goal Data
+  const [goalData, setGoalData] = useState({
+    title: "",
+    goalType: "",
+    currentLevel: "",
+    targetDate: "",
+    dailyStudyHours: 2,
+    learningStyle: "",
+  });
+
+  // Validation
+  const canProceed = () => {
+    switch (step) {
+      case 1:
+        return goalData.title.trim().length >= 3;
+
+      case 2:
+        return goalData.goalType !== "";
+
+      case 3:
+        return goalData.currentLevel !== "";
+
+      case 4:
+        return (
+          goalData.targetDate !== "" &&
+          goalData.dailyStudyHours > 0
+        );
+
+      case 5:
+        return goalData.learningStyle !== "";
+
+      case 6:
+        return true;
+
+      default:
+        return false;
     }
   };
 
+  // Create Goal
+  const createGoal = async () => {
+    try {
+      const res = await API.post(
+        "/goals",
+        goalData,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      console.log("Goal Created:", res.data);
+
+      navigate("/dashboard");
+    } catch (error) {
+      console.error(error);
+
+      alert("Failed to create goal.");
+    }
+  };
+
+  // Continue
+  const nextStep = async () => {
+    if (step < 6) {
+      setStep(step + 1);
+      return;
+    }
+
+    await createGoal();
+  };
+
+  // Back
   const prevStep = () => {
     if (step > 1) {
       setStep(step - 1);
     }
   };
 
+  // Render Step
   const renderStep = () => {
-
     switch (step) {
-
       case 1:
-        return <GoalInputStep />;
+        return (
+          <GoalInputStep
+            goalData={goalData}
+            setGoalData={setGoalData}
+          />
+        );
 
       case 2:
-        return <GoalTypeStep />;
+        return (
+          <GoalTypeStep
+            goalData={goalData}
+            setGoalData={setGoalData}
+          />
+        );
 
       case 3:
-        return <CurrentLevelStep />;
+        return (
+          <CurrentLevelStep
+            goalData={goalData}
+            setGoalData={setGoalData}
+          />
+        );
 
       case 4:
-        return <TimelineStep />;
+        return (
+          <TimelineStep
+            goalData={goalData}
+            setGoalData={setGoalData}
+          />
+        );
 
       case 5:
-        return <LearningStyleStep />;
+        return (
+          <LearningStyleStep
+            goalData={goalData}
+            setGoalData={setGoalData}
+          />
+        );
 
       case 6:
-        return <ReviewStep />;
+        return (
+          <ReviewStep
+            goalData={goalData}
+          />
+        );
 
       default:
-        return <GoalInputStep />;
+        return null;
     }
-
   };
 
   return (
@@ -62,6 +162,7 @@ function GoalWizard() {
       subtitle={wizardSteps[step].subtitle}
       onNext={nextStep}
       onBack={prevStep}
+      nextDisabled={!canProceed()}
     >
       {renderStep()}
     </GoalWizardLayout>

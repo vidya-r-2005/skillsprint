@@ -1,26 +1,41 @@
-function ReviewStep() {
+function ReviewStep({ goalData }) {
   return (
-    <div className="border rounded-2xl overflow-hidden">
+    <div className="rounded-2xl border overflow-hidden">
 
-      <div className="bg-slate-50 p-6 border-b">
+      <div className="p-6 bg-slate-50">
 
-        <p className="text-xs uppercase text-gray-500">
-          Your Goal
-        </p>
-
-        <h2 className="text-3xl font-bold mt-2">
-          Master DSA
+        <h2 className="text-3xl font-bold">
+          {goalData.title || "No Goal"}
         </h2>
 
       </div>
 
       <div className="grid grid-cols-2">
 
-        <Info title="Goal Type" value="Academic" />
-        <Info title="Current Level" value="Beginner" />
-        <Info title="Target Date" value="Sep 29, 2026" />
-        <Info title="Daily Study" value="2 hours" />
-        <Info title="Learning Style" value="Mixed" />
+        <Info
+          title="Goal Type"
+          value={goalData.goalType}
+        />
+
+        <Info
+          title="Current Level"
+          value={goalData.currentLevel}
+        />
+
+        <Info
+          title="Target Date"
+          value={goalData.targetDate}
+        />
+
+        <Info
+          title="Study Hours"
+          value={`${goalData.dailyStudyHours} hrs/day`}
+        />
+
+        <Info
+          title="Learning Style"
+          value={goalData.learningStyle}
+        />
 
       </div>
 
@@ -36,8 +51,8 @@ function Info({ title, value }) {
         {title}
       </p>
 
-      <h3 className="font-semibold mt-2">
-        {value}
+      <h3 className="mt-2 font-semibold">
+        {value || "-"}
       </h3>
 
     </div>
