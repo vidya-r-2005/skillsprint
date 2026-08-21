@@ -1,95 +1,266 @@
 const Task = require("../models/Task");
+const Goal = require("../models/Goal");
 
-exports.createTask = async (req, res) => {
+// ==============================
+// Update Goal Progress
+// ==============================
+
+const updateGoalProgress = async (goalId) => {
+  const totalTasks = await Task.countDocuments({
+    goalId: goalId,
+  });
+
+  const completedTasks = await Task.countDocuments({
+    goalId: goalId,
+    completed: true,
+  });
+
+  let progress = 0;
+
+  if (totalTasks > 0) {
+    progress = Math.round(
+      (completedTasks / totalTasks) * 100
+    );
+  }
+
+  await Goal.findByIdAndUpdate(goalId, {
+    progress: progress,
+  });
+};
+
+
+// ==============================
+// Create Task
+// ==============================
+
+const createTask = async (req, res) => {
   try {
-    const { title } = req.body;
+    const {
+      goalId,
+      title,
+      description,
+      priority,
+      dueDate,
+    } = req.body;
+
+    // Check if goal exists and belongs to user
+    const goal = await Goal.findOne({
+      _id: goalId,
+      userId: req.user.id,
+    });
+
+    if (!goal) {
+      return res.status(404).json({
+        success: false,
+        message: "Goal not found",
+      });
+    }
 
     const task = await Task.create({
+      userId: req.user.id,
+      goalId,
       title,
-      user: req.user.id,
+      description,
+      priority,
+      dueDate,
     });
 
-    res.status(201).json(task);
+    await updateGoalProgress(goalId);
+
+    res.status(201).json({
+      success: true,
+      task,
+    });
 
   } catch (error) {
+    console.error(error);
+
     res.status(500).json({
-      message: error.message,
+      success: false,
+      message: "Failed to create task",
+      error: error.message,
     });
   }
 };
 
-exports.getTasks = async (req, res) => {
-  try {
 
+// ==============================
+// Get Tasks By Goal
+// ==============================
+
+const getTasksByGoal = async (req, res) => {
+  try {
     const tasks = await Task.find({
-      user: req.user.id,
+      goalId: req.params.goalId,
+      userId: req.user.id,
+    }).sort({
+      createdAt: -1,
     });
 
-    res.status(200).json(tasks);
+    res.status(200).json({
+      success: true,
+      count: tasks.length,
+      tasks,
+    });
 
   } catch (error) {
+    console.error(error);
+
     res.status(500).json({
-      message: error.message,
+      success: false,
+      message: "Failed to fetch tasks",
     });
   }
 };
 
-exports.updateTask = async (req, res) => {
-  try {
 
-    const task = await Task.findById(req.params.id);
+// ==============================
+// Update Task
+// ==============================
+
+const updateTask = async (req, res) => {
+  try {
+    const {
+      title,
+      description,
+      priority,
+      status,
+      completed,
+      dueDate,
+    } = req.body;
+
+    const task = await Task.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        userId: req.user.id,
+      },
+      {
+        title,
+        description,
+        priority,
+        status,
+        completed,
+        dueDate,
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
 
     if (!task) {
       return res.status(404).json({
+        success: false,
         message: "Task not found",
       });
     }
 
-    if (task.user.toString() !== req.user.id) {
-      return res.status(401).json({
-        message: "Not authorized",
+    await updateGoalProgress(task.goalId);
+
+    res.status(200).json({
+      success: true,
+      task,
+    });
+
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to update task",
+    });
+  }
+};
+
+
+// ==============================
+// Delete Task
+// ==============================
+
+const deleteTask = async (req, res) => {
+  try {
+    const task = await Task.findOneAndDelete({
+      _id: req.params.id,
+      userId: req.user.id,
+    });
+
+    if (!task) {
+      return res.status(404).json({
+        success: false,
+        message: "Task not found",
+      });
+    }
+
+    await updateGoalProgress(task.goalId);
+
+    res.status(200).json({
+      success: true,
+      message: "Task deleted successfully",
+    });
+
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to delete task",
+    });
+  }
+};
+
+
+// ==============================
+// Toggle Task Completion
+// ==============================
+
+const toggleTask = async (req, res) => {
+  try {
+    const task = await Task.findOne({
+      _id: req.params.id,
+      userId: req.user.id,
+    });
+
+    if (!task) {
+      return res.status(404).json({
+        success: false,
+        message: "Task not found",
       });
     }
 
     task.completed = !task.completed;
 
+    task.status = task.completed
+      ? "Completed"
+      : "Pending";
+
     await task.save();
 
-    res.status(200).json(task);
+    await updateGoalProgress(task.goalId);
+
+    res.status(200).json({
+      success: true,
+      task,
+    });
 
   } catch (error) {
+    console.error(error);
+
     res.status(500).json({
-      message: error.message,
+      success: false,
+      message: "Failed to update task",
     });
   }
 };
 
-exports.deleteTask = async (req, res) => {
-  try {
 
-    const task = await Task.findById(req.params.id);
+// ==============================
+// Exports
+// ==============================
 
-    if (!task) {
-      return res.status(404).json({
-        message: "Task not found",
-      });
-    }
-
-    if (task.user.toString() !== req.user.id) {
-      return res.status(401).json({
-        message: "Not authorized",
-      });
-    }
-
-    await task.deleteOne();
-
-    res.status(200).json({
-      message: "Task deleted",
-    });
-
-  } catch (error) {
-    res.status(500).json({
-      message: error.message,
-    });
-  }
+module.exports = {
+  createTask,
+  getTasksByGoal,
+  updateTask,
+  deleteTask,
+  toggleTask,
 };

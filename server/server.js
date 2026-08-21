@@ -1,6 +1,5 @@
 require("dotenv").config();
-console.log(process.env.MONGO_URI);
-console.log(process.env.JWT_SECRET);
+
 
 const express = require("express");
 const cors = require("cors");
@@ -10,6 +9,12 @@ const authRoutes = require("./routes/authRoutes");
 const protect = require("./middleware/authMiddleware");
 const taskRoutes = require("./routes/taskRoutes");
 const goalRoutes = require("./routes/goalRoutes");
+const roadmapRoutes = require("./routes/roadmapRoutes");
+const dashboardRoutes = require("./routes/dashboardRoutes");
+const resourceRoutes = require("./routes/resourceRoutes");
+const noteRoutes = require("./routes/noteRoutes");
+const milestoneRoutes = require("./routes/milestoneRoutes");
+const mentorRoutes = require("./routes/mentorRoutes");
 
 const app = express();
 
@@ -24,6 +29,12 @@ app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/goals", goalRoutes);
+app.use("/api/roadmaps", roadmapRoutes);
+app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/resources", resourceRoutes);
+app.use("/api/notes", noteRoutes);
+app.use("/api/milestones", milestoneRoutes);
+app.use("/api/mentor", mentorRoutes);
 
 // Test Route
 app.get("/", (req, res) => {
