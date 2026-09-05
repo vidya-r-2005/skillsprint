@@ -1,6 +1,6 @@
-import { Map, Sparkles } from "lucide-react";
+import { Map, Sparkles, Plus } from "lucide-react";
 
-function RoadmapHeader({ goal }) {
+function RoadmapHeader({ goal, onAddMilestone }) {
   return (
     <section className="rounded-3xl bg-gradient-to-r from-blue-600 to-indigo-600 p-8 text-white shadow-sm">
 
@@ -23,6 +23,15 @@ function RoadmapHeader({ goal }) {
           <p className="mt-3 text-blue-100">
             Follow your personalized learning path and unlock new milestones.
           </p>
+
+          <button
+            type="button"
+            onClick={onAddMilestone}
+            className="mt-6 flex items-center gap-2 rounded-2xl bg-white px-5 py-3 font-semibold text-blue-600 transition hover:bg-blue-50"
+          >
+            <Plus size={18} />
+            Add Milestone
+          </button>
 
         </div>
 

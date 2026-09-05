@@ -3,11 +3,11 @@ import WeeklyProgressCard from "./cards/WeeklyProgressCard";
 import NextMilestoneCard from "./cards/NextMilestoneCard";
 import RecentActivityCard from "./cards/RecentActivityCard";
 
-function DashboardTab({ goal }) {
+function DashboardTab({ goal,setActiveTab }) {
   return (
     <div className="space-y-6">
 
-      <TodayTasksCard goal={goal} />
+      <TodayTasksCard goal={goal} setActiveTab={setActiveTab}/>
 
       <WeeklyProgressCard />
 

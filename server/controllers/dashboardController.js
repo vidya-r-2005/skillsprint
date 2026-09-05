@@ -6,20 +6,27 @@ const getDashboard = async (req, res) => {
     try {
 
         // Goals
-        const goals = await Goal.find({ user: req.user.id });
+        const goals = await Goal.find({ userId: req.user.id });
 
         const totalGoals = goals.length;
-        const completedGoals = goals.filter(goal => goal.completed).length;
+        const completedGoals = goals.filter(
+            goal => goal.progress === 100
+        ).length;
 
         // Tasks
-        const tasks = await Task.find({ user: req.user.id });
+        const tasks = await Task.find({ userId: req.user.id });
 
         const totalTasks = tasks.length;
-        const completedTasks = tasks.filter(task => task.completed).length;
+        const completedTasks = tasks.filter(
+            task => task.completed
+        ).length;
+
         const pendingTasks = totalTasks - completedTasks;
 
         // Roadmaps
-        const roadmaps = await Roadmap.find({ user: req.user.id });
+        const roadmaps = await Roadmap.find({
+            userId: req.user.id
+        });
 
         const totalRoadmaps = roadmaps.length;
 
@@ -27,19 +34,32 @@ const getDashboard = async (req, res) => {
         let completedTopics = 0;
 
         roadmaps.forEach((roadmap) => {
+
+            if (!roadmap.weeks) return;
+
             roadmap.weeks.forEach((week) => {
+
+                if (!week.topics) return;
+
                 totalTopics += week.topics.length;
 
                 week.topics.forEach((topic) => {
+
                     if (topic.completed) {
                         completedTopics++;
                     }
+
                 });
+
             });
+
         });
 
         // Overall Progress
-        const totalItems = totalGoals + totalTasks + totalTopics;
+        const totalItems =
+            totalGoals +
+            totalTasks +
+            totalTopics;
 
         const completedItems =
             completedGoals +
@@ -49,9 +69,12 @@ const getDashboard = async (req, res) => {
         const overallProgress =
             totalItems === 0
                 ? 0
-                : Math.round((completedItems / totalItems) * 100);
+                : Math.round(
+                    (completedItems / totalItems) * 100
+                );
 
         res.json({
+
             goals: {
                 total: totalGoals,
                 completed: completedGoals
@@ -70,12 +93,17 @@ const getDashboard = async (req, res) => {
             },
 
             overallProgress
+
         });
 
     } catch (error) {
+
+        console.error("Dashboard Error:", error);
+
         res.status(500).json({
             message: error.message
         });
+
     }
 };
 

@@ -1,61 +1,82 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CheckCircle2,
   Circle,
   Plus,
 } from "lucide-react";
 
-function TodayTasksCard() {
+import API from "../../../services/api";
 
-  const [tasks, setTasks] = useState([
-    {
-      id: 1,
-      title: "Solve 3 LeetCode Problems",
-      tag: "DSA",
-      duration: "90 mins",
-      completed: false,
-    },
-    {
-      id: 2,
-      title: "Watch Binary Search Video",
-      tag: "Learning",
-      duration: "40 mins",
-      completed: true,
-    },
-    {
-      id: 3,
-      title: "Revise Yesterday's Notes",
-      tag: "Revision",
-      duration: "30 mins",
-      completed: false,
-    },
-    {
-      id: 4,
-      title: "Complete One Mock Test",
-      tag: "Practice",
-      duration: "60 mins",
-      completed: false,
-    },
-  ]);
+function TodayTasksCard({ goal, setActiveTab}) {
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const toggleTask = (id) => {
-    setTasks((prev) =>
-      prev.map((task) =>
-        task.id === id
-          ? {
-              ...task,
-              completed: !task.completed,
-            }
-          : task
-      )
-    );
+  const fetchTodayTasks = async () => {
+    if (!goal?._id) {
+      setTasks([]);
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const res = await API.get(`/tasks/goal/${goal._id}`);
+
+      const allTasks = res.data.tasks || [];
+
+      const today = new Date();
+
+      const todayTasks = allTasks.filter((task) => {
+        if (!task.dueDate) return false;
+
+        const dueDate = new Date(task.dueDate);
+
+        return (
+          dueDate.getDate() === today.getDate() &&
+          dueDate.getMonth() === today.getMonth() &&
+          dueDate.getFullYear() === today.getFullYear()
+        );
+      });
+
+      setTasks(todayTasks);
+    } catch (error) {
+      console.error(
+        "Failed to fetch today's tasks:",
+        error
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const completed = tasks.filter((t) => t.completed).length;
+  useEffect(() => {
+    fetchTodayTasks();
+  }, [goal?._id]);
 
-  const progress = Math.round(
-    (completed / tasks.length) * 100
-  );
+  const toggleTask = async (id) => {
+    try {
+      await API.patch(`/tasks/${id}/toggle`);
+
+      await fetchTodayTasks();
+    } catch (error) {
+      console.error(
+        "Failed to toggle task:",
+        error
+      );
+    }
+  };
+
+  const completed = tasks.filter(
+    (task) => task.completed
+  ).length;
+
+  const progress =
+    tasks.length === 0
+      ? 0
+      : Math.round(
+          (completed / tasks.length) * 100
+        );
 
   return (
     <section className="rounded-3xl bg-white border border-slate-200 shadow-sm">
@@ -71,9 +92,9 @@ function TodayTasksCard() {
           </h2>
 
           <p className="mt-1 text-slate-500">
-
-            {completed} of {tasks.length} completed
-
+            {loading
+              ? "Loading tasks..."
+              : `${completed} of ${tasks.length} completed`}
           </p>
 
         </div>
@@ -95,85 +116,104 @@ function TodayTasksCard() {
 
           </div>
 
-          <button className="h-11 w-11 rounded-xl bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700">
-
-            <Plus size={20} />
-
+          <button
+              type="button"
+              onClick={() => setActiveTab("tasks")}
+              className="h-11 w-11 rounded-xl bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700"
+              title="Add Task"
+          >
+              <Plus size={20} />
           </button>
 
         </div>
 
       </div>
 
+      {/* Loading */}
+
+      {loading && (
+        <div className="p-8 text-center text-slate-500">
+          Loading today's tasks...
+        </div>
+      )}
+
+      {/* No Tasks */}
+
+      {!loading && tasks.length === 0 && (
+        <div className="p-8 text-center">
+
+          <h3 className="font-semibold text-slate-700">
+            No tasks due today
+          </h3>
+
+          <p className="mt-2 text-sm text-slate-500">
+            Add a task with today's due date to see it here.
+          </p>
+
+        </div>
+      )}
+
       {/* Tasks */}
 
-      <div className="divide-y">
+      {!loading && tasks.length > 0 && (
+        <div className="divide-y">
 
-        {tasks.map((task) => (
-
-          <div
-            key={task.id}
-            className="flex items-center justify-between px-7 py-5 hover:bg-slate-50 transition"
-          >
-
+          {tasks.map((task) => (
             <div
-              className="flex items-center gap-4 cursor-pointer"
-              onClick={() => toggleTask(task.id)}
+              key={task._id}
+              className="flex items-center justify-between px-7 py-5 hover:bg-slate-50 transition"
             >
 
-              {task.completed ? (
+              <div
+                className="flex items-center gap-4 cursor-pointer"
+                onClick={() => toggleTask(task._id)}
+              >
 
-                <CheckCircle2
-                  size={22}
-                  className="text-green-500"
-                />
+                {task.completed ? (
+                  <CheckCircle2
+                    size={22}
+                    className="text-green-500"
+                  />
+                ) : (
+                  <Circle
+                    size={22}
+                    className="text-slate-400 hover:text-blue-600"
+                  />
+                )}
 
-              ) : (
+                <div>
 
-                <Circle
-                  size={22}
-                  className="text-slate-400"
-                />
+                  <h3
+                    className={`font-semibold ${
+                      task.completed
+                        ? "line-through text-slate-400"
+                        : "text-slate-900"
+                    }`}
+                  >
+                    {task.title}
+                  </h3>
 
-              )}
+                  <div className="flex gap-3 mt-2">
 
-              <div>
+                    <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600">
+                      {task.priority || "Medium"} Priority
+                    </span>
 
-                <h3
-                  className={`font-semibold ${
-                    task.completed
-                      ? "line-through text-slate-400"
-                      : ""
-                  }`}
-                >
-                  {task.title}
-                </h3>
+                    <span className="text-sm text-slate-500">
+                      {task.status || "Pending"}
+                    </span>
 
-                <div className="flex gap-3 mt-2">
-
-                  <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600">
-
-                    {task.tag}
-
-                  </span>
-
-                  <span className="text-sm text-slate-500">
-
-                    {task.duration}
-
-                  </span>
+                  </div>
 
                 </div>
 
               </div>
 
             </div>
+          ))}
 
-          </div>
-
-        ))}
-
-      </div>
+        </div>
+      )}
 
     </section>
   );

@@ -10,16 +10,10 @@ function GoalWorkspace() {
   const [goal, setGoal] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const token = localStorage.getItem("token");
-
   useEffect(() => {
     const fetchGoal = async () => {
       try {
-        const res = await API.get(`/goals/${id}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        const res = await API.get(`/goals/${id}`);
 
         setGoal(res.data.goal);
       } catch (err) {

@@ -16,8 +16,6 @@ import { wizardSteps } from "../data/wizardConfig";
 function GoalWizard() {
   const navigate = useNavigate();
 
-  const token = localStorage.getItem("token");
-
   // Current Step
   const [step, setStep] = useState(1);
 
@@ -63,23 +61,43 @@ function GoalWizard() {
   // Create Goal
   const createGoal = async () => {
     try {
-      const res = await API.post(
+      // Create Goal
+      const goalResponse = await API.post(
         "/goals",
-        goalData,
+        goalData
+      );
+
+      const createdGoal = goalResponse.data.goal;
+
+      console.log("Goal Created:", createdGoal);
+
+      // Create Roadmap for the Goal
+      const roadmapResponse = await API.post(
+        "/roadmaps",
         {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          goalId: createdGoal._id,
+          title: createdGoal.title,
+          description: `Learning roadmap for ${createdGoal.title}`,
         }
       );
 
-      console.log("Goal Created:", res.data);
+      console.log(
+        "Roadmap Created:",
+        roadmapResponse.data
+      );
 
       navigate("/dashboard");
-    } catch (error) {
-      console.error(error);
 
-      alert("Failed to create goal.");
+    } catch (error) {
+      console.error(
+        "Goal/Roadmap creation error:",
+        error
+      );
+
+      alert(
+        error.response?.data?.message ||
+        "Failed to create goal."
+      );
     }
   };
 

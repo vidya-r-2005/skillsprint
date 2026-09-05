@@ -15,7 +15,12 @@ function WorkspaceLayout({ goal }) {
   const renderContent = () => {
     switch (activeTab) {
       case "dashboard":
-        return <DashboardTab goal={goal} />;
+        return (
+          <DashboardTab
+            goal={goal}
+            setActiveTab={setActiveTab}
+          />
+        );
 
       case "roadmap":
         return <RoadmapTab goal={goal} />;

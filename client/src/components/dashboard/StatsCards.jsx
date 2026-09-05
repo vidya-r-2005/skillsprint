@@ -5,15 +5,15 @@ import {
   Clock3,
 } from "lucide-react";
 
-function StatsCards({ goals }) {
+function StatsCards({ goals, dashboardData }) {
 
-  const activeGoals = goals.filter(
-    goal => goal.status !== "Completed"
-  ).length;
+  const totalGoals = dashboardData?.goals?.total ?? goals.length;
 
-  const completedGoals = goals.filter(
-    goal => goal.status === "Completed"
-  ).length;
+  const completedGoals =
+    dashboardData?.goals?.completed ??
+    goals.filter(goal => goal.progress === 100).length;
+
+  const activeGoals = totalGoals - completedGoals;
 
   const totalHours = goals.reduce(
     (sum, goal) => sum + Number(goal.dailyStudyHours || 0),
@@ -40,7 +40,7 @@ function StatsCards({ goals }) {
 
     {
       title: "Learning Streak",
-      value: "5 Days",
+      value: "—",
       description: "Coming Soon",
       icon: Flame,
       color: "bg-orange-50 text-orange-600",
@@ -71,28 +71,22 @@ function StatsCards({ goals }) {
             className="rounded-[24px] bg-white p-6 shadow-sm hover:shadow-lg transition"
           >
 
-            <div className={`h-12 w-12 rounded-2xl flex items-center justify-center ${card.color}`}>
-
+            <div
+              className={`h-12 w-12 rounded-2xl flex items-center justify-center ${card.color}`}
+            >
               <Icon size={22} />
-
             </div>
 
             <h3 className="mt-5 text-sm text-slate-500">
-
               {card.title}
-
             </h3>
 
             <p className="mt-2 text-4xl font-bold">
-
               {card.value}
-
             </p>
 
             <p className="mt-2 text-sm text-slate-500">
-
               {card.description}
-
             </p>
 
           </div>
