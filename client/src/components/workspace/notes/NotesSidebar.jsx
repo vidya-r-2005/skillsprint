@@ -1,31 +1,18 @@
 import { Search, FileText } from "lucide-react";
 import { useState } from "react";
 
-function NotesSidebar() {
-  const [selected, setSelected] = useState(1);
+function NotesSidebar({
+  notes,
+  selectedNoteId,
+  setSelectedNoteId,
+}) {
+  const [search, setSearch] = useState("");
 
-  const notes = [
-    {
-      id: 1,
-      title: "Binary Search",
-      updated: "Today",
-    },
-    {
-      id: 2,
-      title: "Arrays",
-      updated: "Yesterday",
-    },
-    {
-      id: 3,
-      title: "Sliding Window",
-      updated: "2 days ago",
-    },
-    {
-      id: 4,
-      title: "Trees",
-      updated: "Last week",
-    },
-  ];
+  const filteredNotes = notes.filter((note) =>
+    note.title
+      ?.toLowerCase()
+      .includes(search.toLowerCase().trim())
+  );
 
   return (
     <aside className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -40,6 +27,8 @@ function NotesSidebar() {
         <input
           type="text"
           placeholder="Search notes..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
           className="w-full rounded-2xl border border-slate-200 py-3 pl-11 pr-4 outline-none focus:border-blue-500"
         />
 
@@ -47,42 +36,56 @@ function NotesSidebar() {
 
       <div className="mt-6 space-y-3">
 
-        {notes.map((note) => (
+        {filteredNotes.length === 0 ? (
+          <div className="rounded-2xl bg-slate-50 p-5 text-center">
+            <p className="text-sm font-medium text-slate-600">
+              No notes found
+            </p>
 
-          <button
-            key={note.id}
-            onClick={() => setSelected(note.id)}
-            className={`w-full rounded-2xl p-4 text-left transition ${
-              selected === note.id
-                ? "bg-blue-50 border border-blue-200"
-                : "hover:bg-slate-50 border border-transparent"
-            }`}
-          >
+            <p className="mt-1 text-xs text-slate-400">
+              Create a note to get started.
+            </p>
+          </div>
+        ) : (
+          filteredNotes.map((note) => (
 
-            <div className="flex items-center gap-3">
+            <button
+              key={note._id}
+              type="button"
+              onClick={() => setSelectedNoteId(note._id)}
+              className={`w-full rounded-2xl border p-4 text-left transition ${
+                selectedNoteId === note._id
+                  ? "border-blue-200 bg-blue-50"
+                  : "border-transparent hover:bg-slate-50"
+              }`}
+            >
 
-              <FileText
-                size={18}
-                className="text-blue-600"
-              />
+              <div className="flex items-center gap-3">
 
-              <div>
+                <FileText
+                  size={18}
+                  className="text-blue-600"
+                />
 
-                <h3 className="font-semibold">
-                  {note.title}
-                </h3>
+                <div className="min-w-0">
 
-                <p className="text-sm text-slate-500">
-                  Updated {note.updated}
-                </p>
+                  <h3 className="truncate font-semibold text-slate-900">
+                    {note.title}
+                  </h3>
+
+                  <p className="text-sm text-slate-500">
+                    Updated{" "}
+                    {new Date(note.updatedAt).toLocaleDateString()}
+                  </p>
+
+                </div>
 
               </div>
 
-            </div>
+            </button>
 
-          </button>
-
-        ))}
+          ))
+        )}
 
       </div>
 
