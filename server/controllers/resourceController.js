@@ -1,23 +1,17 @@
 const Resource = require("../models/Resource");
 const Goal = require("../models/Goal");
 
-// ==============================
 // Create Resource
-// ==============================
-
 const createResource = async (req, res) => {
   try {
     const {
       goalId,
       title,
-      source,
-      category,
+      description,
       url,
-      rating,
-      tags,
+      type,
     } = req.body;
 
-    // Check goal belongs to logged-in user
     const goal = await Goal.findOne({
       _id: goalId,
       userId: req.user.id,
@@ -34,73 +28,56 @@ const createResource = async (req, res) => {
       userId: req.user.id,
       goalId,
       title,
-      source,
-      category,
+      description,
       url,
-      rating,
-      tags,
+      type,
     });
 
     res.status(201).json({
       success: true,
       resource,
     });
-
   } catch (error) {
-    console.error(error);
+    console.error("Create Resource Error:", error);
 
     res.status(500).json({
       success: false,
-      message: "Failed to create resource",
-      error: error.message,
+      message: error.message,
     });
   }
 };
 
-
-// ==============================
-// Get Resources By Goal
-// ==============================
-
+// Get Resources by Goal
 const getResourcesByGoal = async (req, res) => {
   try {
     const resources = await Resource.find({
       goalId: req.params.goalId,
       userId: req.user.id,
-    }).sort({
-      createdAt: -1,
-    });
+    }).sort({ createdAt: -1 });
 
     res.status(200).json({
       success: true,
       count: resources.length,
       resources,
     });
-
   } catch (error) {
-    console.error(error);
+    console.error("Get Resources Error:", error);
 
     res.status(500).json({
       success: false,
-      message: "Failed to fetch resources",
+      message: error.message,
     });
   }
 };
 
-
-// ==============================
 // Update Resource
-// ==============================
-
 const updateResource = async (req, res) => {
   try {
     const {
       title,
-      source,
-      category,
+      description,
       url,
-      rating,
-      tags,
+      type,
     } = req.body;
 
     const resource = await Resource.findOneAndUpdate(
@@ -110,11 +87,9 @@ const updateResource = async (req, res) => {
       },
       {
         title,
-        source,
-        category,
+        description,
         url,
-        rating,
-        tags,
+        type,
       },
       {
         new: true,
@@ -133,22 +108,17 @@ const updateResource = async (req, res) => {
       success: true,
       resource,
     });
-
   } catch (error) {
-    console.error(error);
+    console.error("Update Resource Error:", error);
 
     res.status(500).json({
       success: false,
-      message: "Failed to update resource",
+      message: error.message,
     });
   }
 };
 
-
-// ==============================
 // Delete Resource
-// ==============================
-
 const deleteResource = async (req, res) => {
   try {
     const resource = await Resource.findOneAndDelete({
@@ -167,17 +137,15 @@ const deleteResource = async (req, res) => {
       success: true,
       message: "Resource deleted successfully",
     });
-
   } catch (error) {
-    console.error(error);
+    console.error("Delete Resource Error:", error);
 
     res.status(500).json({
       success: false,
-      message: "Failed to delete resource",
+      message: error.message,
     });
   }
 };
-
 
 module.exports = {
   createResource,

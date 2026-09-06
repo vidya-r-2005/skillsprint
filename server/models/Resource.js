@@ -20,21 +20,10 @@ const resourceSchema = new mongoose.Schema(
       trim: true,
     },
 
-    source: {
+    description: {
       type: String,
+      default: "",
       trim: true,
-    },
-
-    category: {
-      type: String,
-      enum: [
-        "Video",
-        "Practice",
-        "Article",
-        "Book",
-        "Link",
-      ],
-      required: true,
     },
 
     url: {
@@ -43,16 +32,19 @@ const resourceSchema = new mongoose.Schema(
       trim: true,
     },
 
-    rating: {
-      type: Number,
-      min: 0,
-      max: 5,
-      default: 0,
-    },
-
-    tags: {
-      type: [String],
-      default: [],
+    type: {
+      type: String,
+      enum: [
+        "Article",
+        "Video",
+        "Course",
+        "Documentation",
+        "Book",
+        "Practice",
+        "Other",
+        
+      ],
+      default: "Other",
     },
   },
   {

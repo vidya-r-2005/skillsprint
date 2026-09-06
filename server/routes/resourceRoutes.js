@@ -2,8 +2,6 @@ const express = require("express");
 
 const router = express.Router();
 
-const protect = require("../middleware/authMiddleware");
-
 const {
   createResource,
   getResourcesByGoal,
@@ -11,18 +9,14 @@ const {
   deleteResource,
 } = require("../controllers/resourceController");
 
+const protect = require("../middleware/authMiddleware");
 
-// Create Resource
 router.post("/", protect, createResource);
 
-// Get Resources For Goal
 router.get("/goal/:goalId", protect, getResourcesByGoal);
 
-// Update Resource
 router.put("/:id", protect, updateResource);
 
-// Delete Resource
 router.delete("/:id", protect, deleteResource);
-
 
 module.exports = router;
