@@ -8,6 +8,8 @@ const {
   generateRoadmapContent,
   generateQuizContent,
   generateSuggestedResourcesContent,
+  summarizeNoteContent,
+  generateFlashcardsContent,
 } = require("../services/aiService");
 
 const validateGeneratedContent = (content, durationDays) => {
@@ -412,10 +414,62 @@ const suggestResourcesForGoal = async (req, res) => {
   }
 };
 
+// Summarize Note Controller
+const summarizeNote = async (req, res) => {
+  try {
+    const { title, content } = req.body;
+    if (!content || !content.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Note content is required for summarization.",
+      });
+    }
+
+    const summaryData = await summarizeNoteContent(title, content);
+    res.status(200).json({
+      success: true,
+      summary: summaryData,
+    });
+  } catch (error) {
+    console.error("Summarize Note Error:", error);
+    res.status(500).json({
+      success: false,
+      message: error.message || "Failed to generate note summary.",
+    });
+  }
+};
+
+// Generate Flashcards Controller
+const generateFlashcards = async (req, res) => {
+  try {
+    const { title, content } = req.body;
+    if (!content || !content.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Note content is required to generate flashcards.",
+      });
+    }
+
+    const flashcardData = await generateFlashcardsContent(title, content);
+    res.status(200).json({
+      success: true,
+      flashcards: flashcardData.flashcards || [],
+    });
+  } catch (error) {
+    console.error("Generate Flashcards Error:", error);
+    res.status(500).json({
+      success: false,
+      message: error.message || "Failed to generate flashcards.",
+    });
+  }
+};
+
 module.exports = {
   generateRoadmap,
   generateQuiz,
   suggestResourcesForGoal,
+  summarizeNote,
+  generateFlashcards,
   validateGeneratedContent,
 };
 

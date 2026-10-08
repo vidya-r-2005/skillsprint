@@ -303,10 +303,109 @@ Return JSON matching the requested schema.`;
   }
 };
 
+const summarizeNoteContent = async (title, content) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY environment variable is missing.");
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
+
+  const requestConfig = {
+    responseMimeType: "application/json",
+    responseSchema: {
+      type: "OBJECT",
+      properties: {
+        overview: { type: "STRING" },
+        keyTakeaways: {
+          type: "ARRAY",
+          items: { type: "STRING" },
+        },
+      },
+      required: ["overview", "keyTakeaways"],
+    },
+    maxOutputTokens: 4000,
+  };
+
+  const promptContents = `Summarize the following study note and extract 3-5 bulleted key takeaways.
+Note Title: ${title || "Untitled Note"}
+Note Content:
+${content || "No content provided."}
+
+Return JSON matching the schema.`;
+
+  const response = await generateWithRetryAndFallback(ai, requestConfig, promptContents);
+
+  if (!response || !response.text) {
+    throw new Error("AI service returned an empty note summary response.");
+  }
+
+  try {
+    return JSON.parse(response.text);
+  } catch (parseError) {
+    console.error("[aiService] Failed to parse note summary JSON:", response.text);
+    throw new Error("AI service returned invalid note summary JSON.");
+  }
+};
+
+const generateFlashcardsContent = async (title, content) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY environment variable is missing.");
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
+
+  const requestConfig = {
+    responseMimeType: "application/json",
+    responseSchema: {
+      type: "OBJECT",
+      properties: {
+        flashcards: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              question: { type: "STRING" },
+              answer: { type: "STRING" },
+            },
+            required: ["question", "answer"],
+          },
+        },
+      },
+      required: ["flashcards"],
+    },
+    maxOutputTokens: 4000,
+  };
+
+  const promptContents = `Create 4 to 6 front/back flashcards for active recall study based on this note.
+Note Title: ${title || "Study Note"}
+Note Content:
+${content || "No content provided."}
+
+Each question should test a key concept. Each answer should be concise and clear.
+Return JSON matching the schema.`;
+
+  const response = await generateWithRetryAndFallback(ai, requestConfig, promptContents);
+
+  if (!response || !response.text) {
+    throw new Error("AI service returned an empty flashcards response.");
+  }
+
+  try {
+    return JSON.parse(response.text);
+  } catch (parseError) {
+    console.error("[aiService] Failed to parse flashcards JSON:", response.text);
+    throw new Error("AI service returned invalid flashcards JSON.");
+  }
+};
+
 module.exports = {
   generateRoadmapContent,
   generateQuizContent,
   generateSuggestedResourcesContent,
+  summarizeNoteContent,
+  generateFlashcardsContent,
   generateWithRetryAndFallback,
 };
 
