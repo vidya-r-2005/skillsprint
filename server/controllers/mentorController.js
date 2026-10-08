@@ -1,4 +1,5 @@
 const { GoogleGenAI } = require("@google/genai");
+const { generateWithRetryAndFallback } = require("../services/aiService");
 
 const MentorConversation = require("../models/MentorConversation");
 const Goal = require("../models/Goal");
@@ -82,20 +83,20 @@ Answer the student's question directly.
 
 
     // ==============================
-    // Generate AI Response
+    // Generate AI Response with Retry & Fallback
     // ==============================
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.6-flash",
-      contents: `
+    const promptContents = `
 ${instructions}
 
 Student's Question:
 ${question}
-      `,
-    });
+    `;
+
+    const response = await generateWithRetryAndFallback(ai, {}, promptContents);
 
     const aiResponse = response.text;
+
 
 
     // ==============================

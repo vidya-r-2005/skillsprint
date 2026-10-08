@@ -1,0 +1,172 @@
+const { GoogleGenAI } = require("@google/genai");
+
+const CANDIDATE_MODELS = [
+  "gemini-3.5-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-3.6-flash",
+];
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const isTransientError = (error) => {
+  if (!error) return false;
+  const status = error.status || error.code || error.statusCode;
+  if (status === 503 || status === 429 || status === 500 || status === 502 || status === 504) {
+    return true;
+  }
+  const msg = (error.message || "").toLowerCase();
+  return (
+    msg.includes("high demand") ||
+    msg.includes("unavailable") ||
+    msg.includes("overloaded") ||
+    msg.includes("rate limit") ||
+    msg.includes("quota") ||
+    msg.includes("etimedout") ||
+    msg.includes("econnreset") ||
+    msg.includes("fetch failed")
+  );
+};
+
+const generateWithRetryAndFallback = async (ai, requestConfig, promptContents) => {
+  let lastError = null;
+
+  for (const modelName of CANDIDATE_MODELS) {
+    console.log(`[aiService] Attempting generation with model: ${modelName}`);
+
+    const maxAttempts = 3;
+    let baseDelay = 800; // ms
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const response = await ai.models.generateContent({
+          model: modelName,
+          config: requestConfig,
+          contents: promptContents,
+        });
+
+        if (response && response.text) {
+          console.log(`[aiService] Generation succeeded using model: ${modelName}`);
+          return response;
+        }
+      } catch (err) {
+        lastError = err;
+        const status = err.status || err.code;
+        console.warn(
+          `[aiService] Model '${modelName}' attempt ${attempt}/${maxAttempts} failed (status ${status}): ${err.message}`
+        );
+
+        if (!isTransientError(err)) {
+          // Non-transient error (e.g. invalid request or bad key), break retries for this model
+          break;
+        }
+
+        if (attempt < maxAttempts) {
+          const delay = baseDelay * Math.pow(2, attempt - 1);
+          console.log(`[aiService] Retrying '${modelName}' in ${delay}ms...`);
+          await sleep(delay);
+        }
+      }
+    }
+
+    console.warn(`[aiService] Model '${modelName}' failed all retry attempts. Trying next fallback model...`);
+  }
+
+  throw lastError || new Error("All AI models are currently experiencing high demand. Please try again in a moment.");
+};
+
+const generateRoadmapContent = async (goal, durationDays) => {
+  if (!process.env.GEMINI_API_KEY) {
+    const error = new Error("AI roadmap generation is not configured.");
+    error.code = "AI_NOT_CONFIGURED";
+    throw error;
+  }
+
+  const ai = new GoogleGenAI({
+    apiKey: process.env.GEMINI_API_KEY,
+  });
+
+  const maxWeeks = Math.max(1, Math.ceil(durationDays / 7));
+  const taskCount = Math.min(
+    durationDays,
+    Math.max(15, Math.min(45, Math.ceil(durationDays / 2)))
+  );
+
+  const requestConfig = {
+    responseMimeType: "application/json",
+    responseSchema: {
+      type: "OBJECT",
+      properties: {
+        roadmap: {
+          type: "OBJECT",
+          properties: {
+            title: { type: "STRING" },
+            description: { type: "STRING" },
+          },
+          required: ["title", "description"],
+        },
+        milestones: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              title: { type: "STRING" },
+              description: { type: "STRING" },
+              weekNumber: { type: "INTEGER" },
+            },
+            required: ["title", "description", "weekNumber"],
+          },
+        },
+        tasks: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              title: { type: "STRING" },
+              description: { type: "STRING" },
+              priority: {
+                type: "STRING",
+                enum: ["High", "Medium", "Low"],
+              },
+              dayNumber: { type: "INTEGER" },
+            },
+            required: ["title", "description", "priority", "dayNumber"],
+          },
+        },
+      },
+      required: ["roadmap", "milestones", "tasks"],
+    },
+    maxOutputTokens: 16000,
+  };
+
+  const promptContents = `Create a realistic, structured learning plan for this goal.
+
+Goal: ${goal.title}
+Description: ${goal.description || "Not provided"}
+Goal type: ${goal.goalType}
+Current level: ${goal.currentLevel}
+Learning style: ${goal.learningStyle || "Mixed"}
+Available study time: ${goal.dailyStudyHours} hours per day
+Target duration: ${durationDays} days
+
+Return ONLY JSON matching the requested schema.
+Create 3 to 8 major milestones in logical learning order. Each milestone weekNumber must be an integer between 1 and ${maxWeeks}.
+Create around ${taskCount} distinct, actionable learning tasks. Tasks should progress through the milestones and be distributed across the full target period. Each dayNumber must be an integer between 1 and ${durationDays}. Choose only High, Medium, or Low for priority. Do not return markdown or additional properties.`;
+
+  const response = await generateWithRetryAndFallback(ai, requestConfig, promptContents);
+
+  if (!response || !response.text) {
+    throw new Error("AI service returned an empty response.");
+  }
+
+  try {
+    return JSON.parse(response.text);
+  } catch (parseError) {
+    console.error("[aiService] Failed to parse JSON from AI response:", response.text);
+    throw new Error("AI service returned invalid JSON structure.");
+  }
+};
+
+module.exports = { generateRoadmapContent, generateWithRetryAndFallback };
+
+

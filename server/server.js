@@ -15,6 +15,7 @@ const resourceRoutes = require("./routes/resourceRoutes");
 const noteRoutes = require("./routes/noteRoutes");
 const milestoneRoutes = require("./routes/milestoneRoutes");
 const mentorRoutes = require("./routes/mentorRoutes");
+const aiRoutes = require("./routes/aiRoutes");
 
 const app = express();
 
@@ -35,6 +36,7 @@ app.use("/api/resources", resourceRoutes);
 app.use("/api/notes", noteRoutes);
 app.use("/api/milestones", milestoneRoutes);
 app.use("/api/mentor", mentorRoutes);
+app.use("/api/ai", aiRoutes);
 
 // Test Route
 app.get("/", (req, res) => {

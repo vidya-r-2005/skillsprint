@@ -180,6 +180,28 @@ function RoadmapTimeline({
   }
 
   // ==============================
+  // ==============================
+  // Generate AI Roadmap
+  // ==============================
+
+  const handleGenerateAIRoadmap = async () => {
+    if (!goal?._id) return;
+    try {
+      setLoading(true);
+      setError("");
+      await API.post("/ai/generate-roadmap", { goalId: goal._id });
+      await fetchRoadmap();
+    } catch (err) {
+      console.error("Failed to generate AI roadmap:", err);
+      setError(
+        err.response?.data?.message ||
+        "Failed to generate AI roadmap. Please try again."
+      );
+      setLoading(false);
+    }
+  };
+
+  // ==============================
   // No Roadmap
   // ==============================
 
@@ -187,21 +209,34 @@ function RoadmapTimeline({
     return (
       <section className="rounded-3xl bg-white border border-slate-200 shadow-sm p-8">
 
-        <div className="py-10 text-center">
+        <div className="py-10 text-center max-w-md mx-auto">
 
-          <h3 className="text-xl font-semibold text-slate-700">
+          <div className="mx-auto w-16 h-16 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-3xl mb-4">
+            🗺️
+          </div>
+
+          <h3 className="text-xl font-semibold text-slate-800">
             No roadmap found
           </h3>
 
-          <p className="mt-2 text-slate-500">
-            A roadmap has not been created for this goal yet.
+          <p className="mt-2 text-slate-500 text-sm">
+            A roadmap has not been created for this goal yet. Generate an AI-powered roadmap complete with milestones and daily tasks.
           </p>
+
+          <button
+            type="button"
+            onClick={handleGenerateAIRoadmap}
+            className="mt-6 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-3 font-semibold text-white shadow-md hover:from-blue-700 hover:to-indigo-700 transition"
+          >
+            ✨ Generate AI Roadmap
+          </button>
 
         </div>
 
       </section>
     );
   }
+
 
   // ==============================
   // Roadmap Timeline

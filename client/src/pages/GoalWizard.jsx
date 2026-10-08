@@ -19,6 +19,12 @@ function GoalWizard() {
   // Current Step
   const [step, setStep] = useState(1);
 
+  // Loading / Generation state
+  const [loading, setLoading] = useState(false);
+  const [loadingStatus, setLoadingStatus] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+  const [createdGoalId, setCreatedGoalId] = useState(null);
+
   // Goal Data
   const [goalData, setGoalData] = useState({
     title: "",
@@ -51,55 +57,66 @@ function GoalWizard() {
         return goalData.learningStyle !== "";
 
       case 6:
-        return true;
+        return !loading;
 
       default:
         return false;
     }
   };
 
-  // Create Goal
-  const createGoal = async () => {
+  // Create Goal + Generate AI Roadmap
+  const createGoalAndGenerateRoadmap = async () => {
+    if (loading) return;
+
     try {
-      // Create Goal
-      const goalResponse = await API.post(
-        "/goals",
-        goalData
-      );
+      setLoading(true);
+      setErrorMsg("");
+      setLoadingStatus("Saving your learning goal...");
 
-      const createdGoal = goalResponse.data.goal;
+      let goalId = createdGoalId;
 
-      console.log("Goal Created:", createdGoal);
+      if (!goalId) {
+        // Step 1: Create Goal
+        const goalResponse = await API.post("/goals", goalData);
+        const createdGoal = goalResponse.data.goal;
+        goalId = createdGoal._id;
+        setCreatedGoalId(goalId);
+      }
 
-      // Create Roadmap for the Goal
-      const roadmapResponse = await API.post(
-        "/roadmaps",
-        {
-          goalId: createdGoal._id,
-          title: createdGoal.title,
-          description: `Learning roadmap for ${createdGoal.title}`,
-        }
-      );
+      // Step 2: Generate AI Roadmap with Gemini
+      setLoadingStatus("AI is crafting your personalized roadmap, milestones & daily tasks...");
+      
+      await API.post("/ai/generate-roadmap", {
+        goalId: goalId,
+      });
 
-      console.log(
-        "Roadmap Created:",
-        roadmapResponse.data
-      );
-
-      navigate("/dashboard");
+      setLoadingStatus("Roadmap created! Loading workspace...");
+      
+      // Navigate directly to Goal Workspace
+      navigate(`/goal/${goalId}`);
 
     } catch (error) {
-      console.error(
-        "Goal/Roadmap creation error:",
-        error
-      );
+      console.error("AI Roadmap generation error:", error);
 
-      alert(
+      let message =
         error.response?.data?.message ||
-        "Failed to create goal."
-      );
+        error.message ||
+        "Failed to generate AI roadmap.";
+
+      if (
+        message.includes("high demand") ||
+        message.includes("503") ||
+        message.includes("UNAVAILABLE") ||
+        message.includes("experiencing high demand")
+      ) {
+        message = "Roadmap generation is temporarily experiencing high demand. Please click 'Retry Generation' below.";
+      }
+
+      setErrorMsg(message);
+      setLoading(false);
     }
   };
+
 
   // Continue
   const nextStep = async () => {
@@ -108,12 +125,12 @@ function GoalWizard() {
       return;
     }
 
-    await createGoal();
+    await createGoalAndGenerateRoadmap();
   };
 
   // Back
   const prevStep = () => {
-    if (step > 1) {
+    if (step > 1 && !loading) {
       setStep(step - 1);
     }
   };
@@ -174,17 +191,84 @@ function GoalWizard() {
   };
 
   return (
-    <GoalWizardLayout
-      step={step}
-      title={wizardSteps[step].title}
-      subtitle={wizardSteps[step].subtitle}
-      onNext={nextStep}
-      onBack={prevStep}
-      nextDisabled={!canProceed()}
-    >
-      {renderStep()}
-    </GoalWizardLayout>
+    <>
+      <GoalWizardLayout
+        step={step}
+        title={wizardSteps[step].title}
+        subtitle={wizardSteps[step].subtitle}
+        onNext={nextStep}
+        onBack={prevStep}
+        nextDisabled={!canProceed()}
+      >
+        {renderStep()}
+      </GoalWizardLayout>
+
+      {/* Loading Overlay */}
+      {loading && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm px-4">
+          <div className="w-full max-w-md rounded-3xl bg-white p-8 shadow-2xl text-center">
+            <div className="relative mx-auto w-20 h-20 flex items-center justify-center">
+              <div className="absolute inset-0 rounded-full border-4 border-blue-100 border-t-blue-600 animate-spin"></div>
+              <span className="text-3xl">✨</span>
+            </div>
+
+            <h3 className="mt-6 text-xl font-bold text-slate-900">
+              Generating AI Roadmap
+            </h3>
+
+            <p className="mt-2 text-sm text-slate-600">
+              {loadingStatus}
+            </p>
+
+            <div className="mt-6 flex justify-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-blue-600 animate-bounce" style={{ animationDelay: '0ms' }}></span>
+              <span className="h-2 w-2 rounded-full bg-blue-600 animate-bounce" style={{ animationDelay: '150ms' }}></span>
+              <span className="h-2 w-2 rounded-full bg-blue-600 animate-bounce" style={{ animationDelay: '300ms' }}></span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Error Modal */}
+      {errorMsg && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm px-4">
+          <div className="w-full max-w-md rounded-3xl bg-white p-8 shadow-2xl text-center">
+            <div className="mx-auto w-16 h-16 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-2xl font-bold">
+              ⚠️
+            </div>
+
+            <h3 className="mt-5 text-xl font-bold text-slate-900">
+              Roadmap Generation Error
+            </h3>
+
+            <p className="mt-2 text-sm text-slate-600">
+              {errorMsg}
+            </p>
+
+            <div className="mt-6 flex flex-col sm:flex-row gap-3">
+              <button
+                type="button"
+                onClick={createGoalAndGenerateRoadmap}
+                className="flex-1 rounded-2xl bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700 transition"
+              >
+                Retry Generation
+              </button>
+
+              {createdGoalId && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/goal/${createdGoalId}`)}
+                  className="rounded-2xl border border-slate-300 px-5 py-3 font-semibold text-slate-700 hover:bg-slate-50 transition"
+                >
+                  Open Workspace
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
-export default GoalWizard;
+export default GoalWizard;
