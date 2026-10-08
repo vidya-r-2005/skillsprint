@@ -3,6 +3,9 @@ const { generateWithRetryAndFallback } = require("../services/aiService");
 
 const MentorConversation = require("../models/MentorConversation");
 const Goal = require("../models/Goal");
+const Roadmap = require("../models/Roadmap");
+const Milestone = require("../models/Milestone");
+const Task = require("../models/Task");
 
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
@@ -15,20 +18,18 @@ const ai = new GoogleGenAI({
 
 const chatWithMentor = async (req, res) => {
   try {
-    const {
-      goalId,
-      question,
-    } = req.body;
+    const { goalId, question, message } = req.body;
+    const userQuery = (question || message || "").trim();
 
     // Validate input
-    if (!goalId || !question) {
+    if (!goalId || !userQuery) {
       return res.status(400).json({
         success: false,
-        message: "goalId and question are required",
+        message: "goalId and a non-empty question/message are required.",
       });
     }
 
-    // Check if goal belongs to logged-in user
+    // Check if goal belongs to authenticated user
     const goal = await Goal.findOne({
       _id: goalId,
       userId: req.user.id,
@@ -37,97 +38,161 @@ const chatWithMentor = async (req, res) => {
     if (!goal) {
       return res.status(404).json({
         success: false,
-        message: "Goal not found",
+        message: "Goal not found.",
       });
     }
 
+    // Retrieve Roadmap context
+    const roadmap = await Roadmap.findOne({
+      goalId: goal._id,
+      userId: req.user.id,
+    });
 
-    // ==============================
-    // AI Instructions
-    // ==============================
+    // Retrieve Milestones context
+    let milestones = [];
+    if (roadmap) {
+      milestones = await Milestone.find({
+        roadmapId: roadmap._id,
+        userId: req.user.id,
+      }).sort({ weekNumber: 1 });
+    }
 
+    // Retrieve Tasks context
+    const tasks = await Task.find({
+      goalId: goal._id,
+      userId: req.user.id,
+    }).sort({ dueDate: 1 });
+
+    const totalTasks = tasks.length;
+    const completedTasks = tasks.filter((t) => t.completed);
+    const pendingTasks = tasks.filter((t) => !t.completed);
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const todayTasks = pendingTasks.filter((t) => {
+      if (!t.dueDate) return false;
+      const d = new Date(t.dueDate);
+      d.setHours(0, 0, 0, 0);
+      return d.getTime() === today.getTime();
+    });
+
+    const overdueTasks = pendingTasks.filter((t) => {
+      if (!t.dueDate) return false;
+      const d = new Date(t.dueDate);
+      d.setHours(0, 0, 0, 0);
+      return d.getTime() < today.getTime();
+    });
+
+    const upcomingTasks = pendingTasks.filter((t) => {
+      if (!t.dueDate) return false;
+      const d = new Date(t.dueDate);
+      d.setHours(0, 0, 0, 0);
+      return d.getTime() > today.getTime();
+    });
+
+    const completedMilestones = milestones.filter((m) => m.completed);
+    const pendingMilestones = milestones.filter((m) => !m.completed);
+    const activeMilestone = pendingMilestones[0] || null;
+
+    // Retrieve recent conversation history for context (last 6 exchanges)
+    const historyDocs = await MentorConversation.find({
+      goalId: goal._id,
+      userId: req.user.id,
+    })
+      .sort({ createdAt: -1 })
+      .limit(6);
+
+    const history = historyDocs.reverse();
+
+    let historyText = "";
+    if (history.length > 0) {
+      historyText =
+        "RECENT CONVERSATION HISTORY:\n" +
+        history
+          .map(
+            (item) =>
+              `Student: ${item.question}\nAI Mentor: ${item.response}`
+          )
+          .join("\n\n") +
+        "\n\n";
+    }
+
+    // AI System Instructions with Rich Goal Context
     const instructions = `
-You are SkillSprint AI Mentor.
+You are SkillSprint AI Mentor — a personal learning coach for this student.
 
-You are helping a student achieve their learning goal.
+STUDENT'S GOAL CONTEXT:
+- Goal Title: ${goal.title}
+- Goal Type: ${goal.goalType}
+- Target Date: ${new Date(goal.targetDate).toLocaleDateString()}
+- Current Level: ${goal.currentLevel}
+- Daily Study Hours: ${goal.dailyStudyHours} hrs/day
+- Overall Progress: ${goal.progress}% (${completedTasks.length}/${totalTasks} tasks completed)
 
-Goal:
-${goal.title}
+ROADMAP & MILESTONES:
+- Roadmap Title: ${roadmap ? roadmap.title : "Not generated yet"}
+- Active Milestone: ${
+      activeMilestone
+        ? `Week ${activeMilestone.weekNumber}: ${activeMilestone.title}`
+        : "None"
+    }
+- Completed Milestones (${completedMilestones.length}/${milestones.length}): ${
+      completedMilestones.map((m) => m.title).join(", ") || "None"
+    }
+- Pending Milestones: ${
+      pendingMilestones.map((m) => `Week ${m.weekNumber}: ${m.title}`).join("; ") || "None"
+    }
 
-Goal Type:
-${goal.goalType}
+TASKS SNAPSHOT:
+- Pending Tasks Today: ${
+      todayTasks.map((t) => `"${t.title}" (${t.priority} priority)`).join(", ") ||
+      "No pending tasks scheduled specifically for today"
+    }
+- Overdue Tasks (${overdueTasks.length}): ${
+      overdueTasks.map((t) => `"${t.title}"`).slice(0, 3).join(", ") || "None"
+    }
+- Upcoming Tasks: ${
+      upcomingTasks.map((t) => `"${t.title}"`).slice(0, 3).join(", ") || "None"
+    }
 
-Current Level:
-${goal.currentLevel}
-
-Daily Study Hours:
-${goal.dailyStudyHours}
-
-Target Date:
-${new Date(goal.targetDate).toLocaleDateString()}
-
-Current Progress:
-${goal.progress}%
-
-Your responsibilities:
-- Explain concepts clearly.
-- Give practical learning advice.
-- Adapt explanations to the student's current level.
-- Give examples when useful.
-- Help the student stay on track.
-- Keep responses useful and reasonably concise.
-- Encourage the student without being overly verbose.
-
-Answer the student's question directly.
+INSTRUCTIONS:
+1. Provide concise, clear, and highly actionable advice tailored specifically to the student's actual goal, active milestone, and task status.
+2. If the user asks what to focus on today or what to do next, refer directly to their pending tasks or active milestone.
+3. If the user asks for explanations of concepts (e.g. React props, REST APIs), explain clearly with simple examples or short code snippets.
+4. If the user asks about progress or being on track, reference their actual progress percentage (${goal.progress}%) and task counts.
+5. Use markdown formatting (bolding, lists, code blocks) for clean readability.
+6. Stay encouraging, helpful, and focused on learning. Do not invent fake progress or claim to complete tasks for the user.
 `;
-
-
-    // ==============================
-    // Generate AI Response with Retry & Fallback
-    // ==============================
 
     const promptContents = `
 ${instructions}
 
-Student's Question:
-${question}
-    `;
+${historyText}STUDENT'S NEW QUESTION:
+${userQuery}
+`;
 
+    // Generate response using Gemini with retry & fallback
     const response = await generateWithRetryAndFallback(ai, {}, promptContents);
-
     const aiResponse = response.text;
 
-
-
-    // ==============================
     // Save Conversation
-    // ==============================
-
     const conversation = await MentorConversation.create({
       userId: req.user.id,
-      goalId,
-      question,
+      goalId: goal._id,
+      question: userQuery,
       response: aiResponse,
     });
-
-
-    // ==============================
-    // Send Response
-    // ==============================
 
     res.status(201).json({
       success: true,
       conversation,
     });
-
   } catch (error) {
-
     console.error("AI Mentor Error:", error);
-
     res.status(500).json({
       success: false,
-      message: "Failed to communicate with AI Mentor",
-      error: error.message,
+      message: "Unable to reach the AI Mentor. Please try again.",
     });
   }
 };
@@ -139,7 +204,6 @@ ${question}
 
 const getMentorHistory = async (req, res) => {
   try {
-
     const goal = await Goal.findOne({
       _id: req.params.goalId,
       userId: req.user.id,
@@ -164,11 +228,8 @@ const getMentorHistory = async (req, res) => {
       count: conversations.length,
       conversations,
     });
-
   } catch (error) {
-
     console.error(error);
-
     res.status(500).json({
       success: false,
       message: "Failed to fetch mentor history",
@@ -183,7 +244,6 @@ const getMentorHistory = async (req, res) => {
 
 const deleteMentorHistory = async (req, res) => {
   try {
-
     const goal = await Goal.findOne({
       _id: req.params.goalId,
       userId: req.user.id,
@@ -205,11 +265,8 @@ const deleteMentorHistory = async (req, res) => {
       success: true,
       message: "Mentor history deleted successfully",
     });
-
   } catch (error) {
-
     console.error(error);
-
     res.status(500).json({
       success: false,
       message: "Failed to delete mentor history",
@@ -226,4 +283,4 @@ module.exports = {
   chatWithMentor,
   getMentorHistory,
   deleteMentorHistory,
-};
+};
