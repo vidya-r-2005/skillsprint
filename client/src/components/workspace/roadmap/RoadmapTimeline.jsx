@@ -332,6 +332,7 @@ function RoadmapTimeline({
                 <div className="flex-1 pb-10">
 
                   <MilestoneCard
+                    goalId={goal._id}
                     milestone={{
                       ...milestone,
                       status: isCompleted
@@ -345,6 +346,7 @@ function RoadmapTimeline({
                     }}
                     onRefresh={fetchRoadmap}
                   />
+
 
                 </div>
 

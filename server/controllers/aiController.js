@@ -3,7 +3,12 @@ const Goal = require("../models/Goal");
 const Roadmap = require("../models/Roadmap");
 const Milestone = require("../models/Milestone");
 const Task = require("../models/Task");
-const { generateRoadmapContent } = require("../services/aiService");
+const Resource = require("../models/Resource");
+const {
+  generateRoadmapContent,
+  generateQuizContent,
+  generateSuggestedResourcesContent,
+} = require("../services/aiService");
 
 const validateGeneratedContent = (content, durationDays) => {
   if (
@@ -98,8 +103,19 @@ const validateGeneratedContent = (content, durationDays) => {
     throw new Error("AI returned an empty task list.");
   }
 
-  // Sort tasks chronologically by dayNumber
   rawTasks.sort((a, b) => a.dayNumber - b.dayNumber);
+
+  const rawResources = Array.isArray(content.resources) ? content.resources : [];
+  const resources = rawResources
+    .filter((r) => r && typeof r.title === "string" && r.title.trim())
+    .map((r) => ({
+      title: r.title.trim(),
+      description: typeof r.description === "string" ? r.description.trim() : "",
+      url: typeof r.url === "string" && r.url.startsWith("http") ? r.url.trim() : `https://google.com/search?q=${encodeURIComponent(r.title)}`,
+      type: ["Article", "Video", "Course", "Documentation", "Book", "Practice", "Other"].includes(r.type)
+        ? r.type
+        : "Article",
+    }));
 
   return {
     roadmap: {
@@ -111,6 +127,7 @@ const validateGeneratedContent = (content, durationDays) => {
     },
     milestones,
     tasks: rawTasks,
+    resources,
   };
 };
 
@@ -126,7 +143,6 @@ const generateRoadmap = async (req, res) => {
     });
   }
 
-  // Prevent concurrent duplicate generation for the same goal
   const lockKey = `${req.user.id}:${goalId}`;
   if (activeGenerations.has(lockKey)) {
     return res.status(409).json({
@@ -140,6 +156,7 @@ const generateRoadmap = async (req, res) => {
   let createdRoadmapId;
   let milestoneIds = [];
   let taskIds = [];
+  let resourceIds = [];
 
   try {
     const goal = await Goal.findOne({
@@ -168,7 +185,6 @@ const generateRoadmap = async (req, res) => {
       });
     }
 
-
     const now = new Date();
     const targetDate = new Date(goal.targetDate);
     let durationDays = Math.ceil(
@@ -182,7 +198,6 @@ const generateRoadmap = async (req, res) => {
     );
 
     if (!Number.isFinite(durationDays) || durationDays < 1) {
-      // Default to 30 days if targetDate is invalid or past
       durationDays = 30;
     }
 
@@ -229,6 +244,18 @@ const generateRoadmap = async (req, res) => {
     taskIds = tasks.map((task) => task._id);
     const savedTasks = await Task.insertMany(tasks);
 
+    // Save AI Resources
+    if (generated.resources && generated.resources.length > 0) {
+      const resourcesToSave = generated.resources.map((r) => ({
+        _id: new mongoose.Types.ObjectId(),
+        userId: req.user.id,
+        goalId: goal._id,
+        ...r,
+      }));
+      resourceIds = resourcesToSave.map((r) => r._id);
+      await Resource.insertMany(resourcesToSave);
+    }
+
     res.status(201).json({
       success: true,
       roadmap,
@@ -243,6 +270,7 @@ const generateRoadmap = async (req, res) => {
           _id: { $in: milestoneIds },
           userId: req.user.id,
         }),
+        Resource.deleteMany({ _id: { $in: resourceIds }, userId: req.user.id }),
         Roadmap.deleteOne({
           _id: createdRoadmapId,
           userId: req.user.id,
@@ -281,5 +309,115 @@ const generateRoadmap = async (req, res) => {
   }
 };
 
-module.exports = { generateRoadmap, validateGeneratedContent };
+// Generate Quiz Controller
+const generateQuiz = async (req, res) => {
+  try {
+    const { goalId, milestoneId } = req.body;
+
+    if (!goalId || !milestoneId) {
+      return res.status(400).json({
+        success: false,
+        message: "goalId and milestoneId are required.",
+      });
+    }
+
+    const goal = await Goal.findOne({
+      _id: goalId,
+      userId: req.user.id,
+    });
+
+    if (!goal) {
+      return res.status(404).json({
+        success: false,
+        message: "Goal not found.",
+      });
+    }
+
+    const milestone = await Milestone.findById(milestoneId);
+    if (!milestone) {
+      return res.status(404).json({
+        success: false,
+        message: "Milestone not found.",
+      });
+    }
+
+    const quizData = await generateQuizContent(goal, milestone);
+
+    res.status(200).json({
+      success: true,
+      quiz: quizData,
+    });
+  } catch (error) {
+    console.error("AI Quiz error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to generate AI quiz. Please try again.",
+    });
+  }
+};
+
+// Suggest Resources Controller
+const suggestResourcesForGoal = async (req, res) => {
+  try {
+    const { goalId } = req.body;
+
+    if (!goalId) {
+      return res.status(400).json({
+        success: false,
+        message: "goalId is required.",
+      });
+    }
+
+    const goal = await Goal.findOne({
+      _id: goalId,
+      userId: req.user.id,
+    });
+
+    if (!goal) {
+      return res.status(404).json({
+        success: false,
+        message: "Goal not found.",
+      });
+    }
+
+    const aiData = await generateSuggestedResourcesContent(goal);
+    const rawResources = Array.isArray(aiData.resources) ? aiData.resources : [];
+
+    const resourcesToSave = rawResources.map((r) => ({
+      _id: new mongoose.Types.ObjectId(),
+      userId: req.user.id,
+      goalId: goal._id,
+      title: r.title ? r.title.trim() : "Learning Resource",
+      description: r.description ? r.description.trim() : "",
+      url: r.url && r.url.startsWith("http") ? r.url.trim() : `https://google.com/search?q=${encodeURIComponent(r.title || goal.title)}`,
+      type: ["Article", "Video", "Course", "Documentation", "Book", "Practice", "Other"].includes(r.type)
+        ? r.type
+        : "Article",
+    }));
+
+    if (resourcesToSave.length > 0) {
+      await Resource.insertMany(resourcesToSave);
+    }
+
+    res.status(201).json({
+      success: true,
+      resources: resourcesToSave,
+    });
+  } catch (error) {
+    console.error("Suggest Resources Error:", error);
+    res.status(500).json({
+      success: false,
+      message: error.message || "Failed to generate AI resources.",
+    });
+  }
+};
+
+module.exports = {
+  generateRoadmap,
+  generateQuiz,
+  suggestResourcesForGoal,
+  validateGeneratedContent,
+};
+
+
 

@@ -73,6 +73,40 @@ const getDashboard = async (req, res) => {
                     (completedItems / totalItems) * 100
                 );
 
+        // Streak Calculation
+        const completedTaskDocs = tasks.filter((t) => t.completed && t.updatedAt);
+        const uniqueDates = new Set();
+        completedTaskDocs.forEach((t) => {
+          const dateStr = new Date(t.updatedAt).toISOString().split("T")[0];
+          uniqueDates.add(dateStr);
+        });
+
+        const todayStr = new Date().toISOString().split("T")[0];
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yesterdayStr = yesterday.toISOString().split("T")[0];
+
+        let streak = 0;
+        let checkDate = new Date();
+
+        if (!uniqueDates.has(todayStr) && uniqueDates.has(yesterdayStr)) {
+          checkDate = yesterday;
+        }
+
+        while (true) {
+          const dStr = checkDate.toISOString().split("T")[0];
+          if (uniqueDates.has(dStr)) {
+            streak++;
+            checkDate.setDate(checkDate.getDate() - 1);
+          } else {
+            break;
+          }
+        }
+
+        if (streak === 0 && completedTasks > 0) {
+          streak = 1;
+        }
+
         res.json({
 
             goals: {
@@ -92,9 +126,12 @@ const getDashboard = async (req, res) => {
                 completedTopics
             },
 
+            streak,
+
             overallProgress
 
         });
+
 
     } catch (error) {
 

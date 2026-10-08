@@ -133,8 +133,24 @@ const generateRoadmapContent = async (goal, durationDays) => {
             required: ["title", "description", "priority", "dayNumber"],
           },
         },
+        resources: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              title: { type: "STRING" },
+              description: { type: "STRING" },
+              url: { type: "STRING" },
+              type: {
+                type: "STRING",
+                enum: ["Article", "Video", "Course", "Documentation", "Book", "Practice", "Other"],
+              },
+            },
+            required: ["title", "description", "url", "type"],
+          },
+        },
       },
-      required: ["roadmap", "milestones", "tasks"],
+      required: ["roadmap", "milestones", "tasks", "resources"],
     },
     maxOutputTokens: 16000,
   };
@@ -151,7 +167,8 @@ Target duration: ${durationDays} days
 
 Return ONLY JSON matching the requested schema.
 Create 3 to 8 major milestones in logical learning order. Each milestone weekNumber must be an integer between 1 and ${maxWeeks}.
-Create around ${taskCount} distinct, actionable learning tasks. Tasks should progress through the milestones and be distributed across the full target period. Each dayNumber must be an integer between 1 and ${durationDays}. Choose only High, Medium, or Low for priority. Do not return markdown or additional properties.`;
+Create around ${taskCount} distinct, actionable learning tasks. Tasks should progress through the milestones and be distributed across the full target period. Each dayNumber must be an integer between 1 and ${durationDays}. Choose only High, Medium, or Low for priority.
+Create 3 to 5 curated learning resources (tutorials, videos, documentation links) with real web links (e.g., https://developer.mozilla.org, https://react.dev, https://youtube.com) relevant to this goal. Do not return markdown or additional properties.`;
 
   const response = await generateWithRetryAndFallback(ai, requestConfig, promptContents);
 
@@ -167,6 +184,132 @@ Create around ${taskCount} distinct, actionable learning tasks. Tasks should pro
   }
 };
 
-module.exports = { generateRoadmapContent, generateWithRetryAndFallback };
+const generateQuizContent = async (goal, milestone) => {
+  if (!process.env.GEMINI_API_KEY) {
+    const error = new Error("AI quiz generation is not configured.");
+    error.code = "AI_NOT_CONFIGURED";
+    throw error;
+  }
+
+  const ai = new GoogleGenAI({
+    apiKey: process.env.GEMINI_API_KEY,
+  });
+
+  const requestConfig = {
+    responseMimeType: "application/json",
+    responseSchema: {
+      type: "OBJECT",
+      properties: {
+        quizTitle: { type: "STRING" },
+        questions: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              question: { type: "STRING" },
+              options: {
+                type: "ARRAY",
+                items: { type: "STRING" },
+              },
+              correctOptionIndex: { type: "INTEGER" },
+              explanation: { type: "STRING" },
+            },
+            required: ["question", "options", "correctOptionIndex", "explanation"],
+          },
+        },
+      },
+      required: ["quizTitle", "questions"],
+    },
+    maxOutputTokens: 8000,
+  };
+
+  const promptContents = `Create an interactive 3-question multiple choice quiz to test the user's knowledge on this milestone.
+
+Goal: ${goal.title}
+Milestone Title: ${milestone.title}
+Milestone Description: ${milestone.description || "N/A"}
+Level: ${goal.currentLevel}
+
+Return ONLY JSON matching the requested schema. Provide 3 clear questions. Each question must have exactly 4 options. correctOptionIndex must be 0, 1, 2, or 3. Provide a clear 1-sentence explanation for the answer.`;
+
+  const response = await generateWithRetryAndFallback(ai, requestConfig, promptContents);
+
+  if (!response || !response.text) {
+    throw new Error("AI service returned an empty quiz response.");
+  }
+
+  try {
+    return JSON.parse(response.text);
+  } catch (parseError) {
+    console.error("[aiService] Failed to parse quiz JSON:", response.text);
+    throw new Error("AI service returned invalid quiz JSON.");
+  }
+};
+
+const generateSuggestedResourcesContent = async (goal) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY environment variable is missing.");
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
+
+  const requestConfig = {
+    responseMimeType: "application/json",
+    responseSchema: {
+      type: "OBJECT",
+      properties: {
+        resources: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              title: { type: "STRING" },
+              description: { type: "STRING" },
+              url: { type: "STRING" },
+              type: {
+                type: "STRING",
+                enum: ["Article", "Video", "Course", "Documentation", "Book", "Practice", "Other"],
+              },
+            },
+            required: ["title", "description", "url", "type"],
+          },
+        },
+      },
+      required: ["resources"],
+    },
+    maxOutputTokens: 8000,
+  };
+
+  const promptContents = `Suggest 4 to 6 top-tier, real learning resources for the following user goal:
+Goal Title: ${goal.title}
+Category: ${goal.category || "General"}
+Level: ${goal.currentLevel || "Beginner"}
+
+Include real documentation URLs, famous course platforms (Coursera, Udemy, YouTube, GeeksForGeeks, LeetCode, MDN, etc.), or official documentation.
+Return JSON matching the requested schema.`;
+
+  const response = await generateWithRetryAndFallback(ai, requestConfig, promptContents);
+
+  if (!response || !response.text) {
+    throw new Error("AI service returned an empty resource suggestion response.");
+  }
+
+  try {
+    return JSON.parse(response.text);
+  } catch (parseError) {
+    console.error("[aiService] Failed to parse resources JSON:", response.text);
+    throw new Error("AI service returned invalid resources JSON.");
+  }
+};
+
+module.exports = {
+  generateRoadmapContent,
+  generateQuizContent,
+  generateSuggestedResourcesContent,
+  generateWithRetryAndFallback,
+};
+
+
 
 

@@ -9,14 +9,18 @@ import {
   Pencil,
   Trash2,
   X,
+  Brain,
 } from "lucide-react";
 import { useState } from "react";
 import API from "../../../services/api";
+import QuizModal from "./QuizModal";
 
-function MilestoneCard({ milestone, onRefresh }) {
+function MilestoneCard({ goalId, milestone, onRefresh }) {
   const [expanded, setExpanded] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [showEditForm, setShowEditForm] = useState(false);
+  const [showQuizModal, setShowQuizModal] = useState(false);
+
 
   const [formData, setFormData] = useState({
     title: milestone.title || "",
@@ -250,6 +254,15 @@ function MilestoneCard({ milestone, onRefresh }) {
           </div>
 
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowQuizModal(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition shadow-sm"
+              title="Take interactive AI quiz for this milestone"
+            >
+              <Brain size={14} />
+              Quiz Me
+            </button>
 
             {getStatusBadge()}
 
@@ -278,6 +291,16 @@ function MilestoneCard({ milestone, onRefresh }) {
           </div>
 
         </div>
+
+        {/* Quiz Modal */}
+        {showQuizModal && (
+          <QuizModal
+            goalId={goalId}
+            milestone={milestone}
+            onClose={() => setShowQuizModal(false)}
+          />
+        )}
+
 
         {/* Progress */}
 

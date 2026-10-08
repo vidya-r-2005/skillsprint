@@ -1,9 +1,10 @@
-import { LibraryBig, Plus, X } from "lucide-react";
+import { LibraryBig, Plus, Sparkles, X } from "lucide-react";
 import { useState } from "react";
 import API from "../../../services/api";
 
 function ResourceHeader({ goal, onRefresh }) {
   const [showForm, setShowForm] = useState(false);
+  const [generatingAi, setGeneratingAi] = useState(false);
 
   const [formData, setFormData] = useState({
     title: "",
@@ -13,6 +14,20 @@ function ResourceHeader({ goal, onRefresh }) {
   });
 
   const [saving, setSaving] = useState(false);
+
+  const handleAiSuggest = async () => {
+    if (!goal?._id) return;
+    try {
+      setGeneratingAi(true);
+      await API.post("/ai/suggest-resources", { goalId: goal._id });
+      await onRefresh();
+    } catch (err) {
+      console.error("AI Resource Suggest Error:", err);
+      alert(err.response?.data?.message || "Failed to generate AI resources.");
+    } finally {
+      setGeneratingAi(false);
+    }
+  };
 
   const handleChange = (e) => {
     setFormData({
@@ -75,7 +90,7 @@ function ResourceHeader({ goal, onRefresh }) {
   return (
     <>
       <section className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-4">
 
           <div>
             <div className="flex items-center gap-2">
@@ -99,14 +114,26 @@ function ResourceHeader({ goal, onRefresh }) {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowForm(true)}
-            className="flex items-center gap-2 rounded-2xl bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700"
-          >
-            <Plus size={18} />
-            Add Resource
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              disabled={generatingAi}
+              onClick={handleAiSuggest}
+              className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 px-5 py-3 font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+            >
+              <Sparkles size={18} className={generatingAi ? "animate-spin" : ""} />
+              {generatingAi ? "Generating AI Resources..." : "✨ AI Suggest Resources"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowForm(true)}
+              className="flex items-center gap-2 rounded-2xl bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700"
+            >
+              <Plus size={18} />
+              Add Resource
+            </button>
+          </div>
 
         </div>
       </section>

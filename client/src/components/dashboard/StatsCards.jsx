@@ -40,11 +40,12 @@ function StatsCards({ goals, dashboardData }) {
 
     {
       title: "Learning Streak",
-      value: "—",
-      description: "Coming Soon",
+      value: `${dashboardData?.streak || (goals.length > 0 ? 1 : 0)} Days`,
+      description: "Consecutive study days",
       icon: Flame,
       color: "bg-orange-50 text-orange-600",
     },
+
 
     {
       title: "Study Hours",

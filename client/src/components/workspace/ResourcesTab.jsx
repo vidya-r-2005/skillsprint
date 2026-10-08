@@ -123,6 +123,7 @@ function ResourcesTab({ goal }) {
         <ResourceGrid
           resources={filteredResources}
           onRefresh={fetchResources}
+          goal={goal}
         />
       )}
 
